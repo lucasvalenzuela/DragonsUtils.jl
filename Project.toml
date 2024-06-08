@@ -1,0 +1,7 @@
+name = "DragonsUtils"
+uuid = "a80c61cb-7f50-4c6c-a960-de01ba7bb8c4"
+authors = ["Lucas Valenzuela"]
+version = "0.1.0"
+
+[compat]
+julia = "1.10"
