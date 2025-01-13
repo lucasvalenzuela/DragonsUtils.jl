@@ -23,7 +23,7 @@ Returns the subhalo and the parameters as a tuple.
 subhalo::Subhalo
 halo = get_halo(subhalo)
 rvir = read_prop(halo, :rvir)
-typeprops = [:stars => [:a_form, :zs, :iM]] # minimal properties needed
+typeprops = [:stars => [:id, :pos, :vel, :mass]] # minimal properties needed
 read_particles!(subhalo, typeprops, rvir)
 
 subhalo, params = prepare_subhalo!(subhalo, rvir)
@@ -32,7 +32,7 @@ params isa NamedTuple
 params.mstar # stellar mass
 params.rhalf # half-mass radius
 params.r0 # center of mass offset (i.e., the subhalo had to be shifted by -r0)
-params.v0 # center of velocity offset (i.e., the subhalo's velocity had to be shifted by -v0)
+params.v0 # center of velocity offset (i.e., the subhalo's velocity had to be shifted by -v0), or `nothing` if no velocities are available
 
 # shift the halo or other particles/particle collections by the same offsets
 apply_prepare_params!(halo, params)
@@ -64,6 +64,7 @@ function _shift!(s::Subhalo, rmax; rinit=4, rlimit=1, posprop=:pos, massprop=:ma
 end
 
 function _shift_vel!(s::Subhalo, rmax; posprop=:pos, velprop=:vel, massprop=:mass)
+    haskey(s.stars, velprop) || return s, nothing
     v0 = center_of_velocity(s.stars, rmax; posprop, velprop, massprop)
     translate!(s, -v0, velprop)
     return s, v0
@@ -91,7 +92,7 @@ See also [`prepare_subhalo!`](@ref).
 """
 function apply_prepare_params!(p::Union{AbstractParticles,AbstractParticleCollection}, params; posprop=:pos, velprop=:vel)
     translate!(p, -params.r0, posprop)
-    translate!(p, -params.v0, velprop)
+    !isnothing(params.v0) && translate!(p, -params.v0, velprop)
     return p
 end
 
