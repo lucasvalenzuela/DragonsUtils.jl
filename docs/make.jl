@@ -6,8 +6,10 @@ DocMeta.setdocmeta!(DragonsUtils, :DocTestSetup, :(using DragonsUtils); recursiv
 makedocs(;
     modules=[DragonsUtils],
     authors="Lucas Valenzuela",
+    repo="https://gitlab.com/juliacosmosims/DragonsUtils.jl/blob/{commit}{path}#{line}",
     sitename="DragonsUtils.jl",
     format=Documenter.HTML(;
+        prettyurls=get(ENV, "CI", "false") == "true",
         canonical="https://juliacosmosims.gitlab.io/DragonsUtils.jl",
         edit_link="main",
         assets=String[],
