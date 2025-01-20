@@ -108,7 +108,7 @@ The metallicity (mass fraction of metals over total mass) is determined from the
 ```julia
 halo::Halo
 rvir = read_prop(halo, :rvir)
-typeprops = [:stars => [:a_form, :zs, :iM]] # minimal properties needed
+typeprops = [:stars => [:a_form, :Zs, :iM]] # minimal properties needed
 read_particles!(halo, typeprops, rvir)
 
 set_age_and_met!(halo)
@@ -122,12 +122,12 @@ subhalo.stars.met # as mass fractions
 - `domet=true`: whether to compute and set the metallicities
 - `ptype=:stars`
 - `a_form_prop=:a_form`
-- `zsprop=:zs`
+- `zsprop=:Zs`
 - `ageprop=:age`
 - `metprop=:met`
 - `minitprop=:iM`
 """
-function set_age_and_met!(p::AbstractSimulationParticleCollection; doage=true, domet=true, ptype=:stars, a_form_prop=:a_form, zsprop=:zs, ageprop=:age, metprop=:met, minitprop=:iM)
+function set_age_and_met!(p::AbstractSimulationParticleCollection; doage=true, domet=true, ptype=:stars, a_form_prop=:a_form, zsprop=:Zs, ageprop=:age, metprop=:met, minitprop=:iM)
     snapshot = get_snapshot(p)
     c = cosmology(snapshot)
     z = redshift(snapshot)
