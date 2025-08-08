@@ -131,10 +131,10 @@ function set_age_and_met!(p::AbstractSimulationParticleCollection; doage=true, d
     snapshot = get_snapshot(p)
     c = cosmology(snapshot)
     z = redshift(snapshot)
-    if  !isnothing(doage)
+    if doage
         p[ptype][ageprop] = a2lookback(p[ptype][a_form_prop], c, z) # in Gyr
     end
-    if !isnothing(domet)
+    if domet
         p[ptype][metprop] = metallicity(p[ptype][zsprop], p[ptype][minitprop])
     end
 
