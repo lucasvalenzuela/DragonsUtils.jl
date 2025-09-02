@@ -24,7 +24,7 @@ subhalo::Subhalo
 halo = get_halo(subhalo)
 rvir = read_prop(halo, :rvir)
 typeprops = [:stars => [:id, :pos, :vel, :mass]] # minimal properties needed
-read_particles!(subhalo, typeprops, rvir)
+read_particles!(subhalo, typeprops, rvir; shift_to_center=true)
 
 subhalo, params = prepare_subhalo!(subhalo, rvir)
 
@@ -81,7 +81,7 @@ subhalo::Subhalo
 halo = get_halo(subhalo)
 rvir = read_prop(halo, :rvir)
 typeprops = [:stars => [:a_form, :zs, :iM]] # minimal properties needed
-read_particles!(subhalo, typeprops, rvir)
+read_particles!(subhalo, typeprops, rvir; shift_to_center=true)
 
 subhalo, params = prepare_subhalo!(subhalo, rvir)
 
