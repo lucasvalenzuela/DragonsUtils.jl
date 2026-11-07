@@ -46,11 +46,11 @@ apply_prepare_params!(halo, params)
 
 See also [`apply_prepare_params!`](@ref).
 """
-function prepare_subhalo!(s::Subhalo, rvir; rinit=4, rlimit=1, posprop=:pos, velprop=:vel, massprop=:mass)
+function prepare_subhalo!(s::Subhalo, rvir; rinit=4, rlimit=1, rvel=1, posprop=:pos, velprop=:vel, massprop=:mass)
     r = 0.1rvir
     s, r0 = _shift!(s, r; rinit, rlimit, posprop, massprop)
     rhalf = half_mass_radius(s.stars; rmax=r, posprop, massprop)
-    s, v0 = _shift_vel!(s, rhalf; posprop, velprop, massprop)
+    s, v0 = _shift_vel!(s, rvel * rhalf; posprop, velprop, massprop)
     mstar = sumprop(filter(s.stars, CosmoSphere(r)), massprop)
     params = (; mstar, rhalf, r0, v0)
     return s, params
