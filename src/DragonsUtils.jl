@@ -6,7 +6,8 @@ using CosmoParticles: AbstractParticles, AbstractParticleCollection
 using CosmoReaderBase
 using CosmoReaderBase: AbstractSimulationParticleCollection
 using Cosmology
-using CosmoSimsUtils
+using InvertedIndices: Not
+using CosmoSimsUtils: a2lookback
 using Unitful
 
 export prepare_subhalo!, apply_prepare_params!, set_age_and_met!
@@ -110,6 +111,18 @@ function apply_prepare_params!(
     return p
 end
 
+# The metal mass fractions from the masses `zs` of the elements in the output of OpenGadget3, which do not include
+# hydrogen. `ignore` are the rows that are not metals: helium and the rows that are not elements.
+function _metallicity(zs::AbstractMatrix, mass_init::AbstractVector; ignore=[:He, :Ia, :II, :AB])
+    axes(zs, 2) == axes(mass_init, 1) || throw(
+        DimensionMismatch(
+            "zs and mass_init must have the same particles, got $(axes(zs, 2)) and $(axes(mass_init, 1))",
+        ),
+    )
+    metals = @view zs[Not(ignore), :]
+    return [sum(@view metals[:, i]) / mass_init[i] for i in axes(zs, 2)]
+end
+
 """
     set_age_and_met!(pc::AbstractSimulationParticleCollection)
 
@@ -159,7 +172,7 @@ function set_age_and_met!(
         p[ptype][ageprop] = a2lookback(p[ptype][a_form_prop], c, z) # in Gyr
     end
     if domet
-        p[ptype][metprop] = metallicity(p[ptype][zsprop], p[ptype][minitprop])
+        p[ptype][metprop] = _metallicity(p[ptype][zsprop], p[ptype][minitprop])
     end
 
     return p
