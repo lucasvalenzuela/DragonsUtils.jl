@@ -17,9 +17,7 @@ makedocs(;
         edit_link="main",
         assets=String[],
     ),
-    pages=[
-        "Home" => "index.md",
-    ],
+    pages=["Home" => "index.md"],
 )
 
 deploydocs(; repo="github.com/lucasvalenzuela/DragonsUtils.jl", devbranch="main")
