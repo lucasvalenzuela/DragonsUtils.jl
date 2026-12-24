@@ -25,3 +25,29 @@ The package requires Julia 1.12 or newer and can then be installed with:
 ```julia
 Pkg.add("DragonsUtils")
 ```
+
+## Usage
+
+The functions work with the subhalos of a reader built on
+[CosmoReaderBase](https://github.com/lucasvalenzuela/CosmoReaderBase.jl), e.g., GadgetReader:
+
+```julia
+using DragonsUtils, GadgetReader
+
+sim = GadgetSimulation("path/to/simulation")
+subhalo = Subhalo(get_last_snapshot(sim), 0)
+halo = get_halo(subhalo)
+rvir = read_prop(halo, :rvir)
+
+typeprops = [:stars => [:pos, :vel, :mass, :a_form, :iM, :Zs], :gas => [:pos, :vel, :mass]]
+read_particles!(subhalo, typeprops, rvir; shift_to_center=true)
+
+# shift all particles to the center of mass and velocity of the stars
+subhalo, params = prepare_subhalo!(subhalo, rvir)
+params.mstar  # stellar mass within 0.1rvir
+params.rhalf  # half-mass radius of these stars
+
+set_age_and_met!(subhalo)
+subhalo.stars.age  # in Gyr
+subhalo.stars.met  # as mass fractions
+```
