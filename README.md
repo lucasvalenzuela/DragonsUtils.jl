@@ -10,6 +10,10 @@ DragonsUtils is a Julia package that prepares the particles of simulated galaxie
 to the center of mass and velocity of their stars, and computes the ages and metallicities of the stars from the output
 of OpenGadget3.
 
+These are methods used by the [DRAGONS team](https://homepages.usm.uni-muenchen.de/halos/) (Dynamics, enviRonment and
+Assembly of Galaxies from Observations and Numerical Simulations) and in the Encyclopedia Magneticum paper,
+[Dolag et al. (2025)](https://scixplorer.org/abs/2025arXiv250401061D/abstract).
+
 ## Installation
 
 This package is available through the public registry
