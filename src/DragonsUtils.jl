@@ -46,7 +46,16 @@ apply_prepare_params!(halo, params)
 
 See also [`apply_prepare_params!`](@ref).
 """
-function prepare_subhalo!(s::Subhalo, rvir; rinit=4, rlimit=1, rvel=1, posprop=:pos, velprop=:vel, massprop=:mass)
+function prepare_subhalo!(
+    s::Subhalo,
+    rvir;
+    rinit=4,
+    rlimit=1,
+    rvel=1,
+    posprop=:pos,
+    velprop=:vel,
+    massprop=:mass,
+)
     r = 0.1rvir
     s, r0 = _shift!(s, r; rinit, rlimit, posprop, massprop)
     rhalf = half_mass_radius(s.stars; rmax=r, posprop, massprop)
@@ -90,7 +99,12 @@ apply_prepare_params!(halo, params)
 ```
 See also [`prepare_subhalo!`](@ref).
 """
-function apply_prepare_params!(p::Union{AbstractParticles,AbstractParticleCollection}, params; posprop=:pos, velprop=:vel)
+function apply_prepare_params!(
+    p::Union{AbstractParticles,AbstractParticleCollection},
+    params;
+    posprop=:pos,
+    velprop=:vel,
+)
     translate!(p, -params.r0, posprop)
     !isnothing(params.v0) && translate!(p, -params.v0, velprop)
     return p
@@ -127,7 +141,17 @@ subhalo.stars.met # as mass fractions
 - `metprop=:met`
 - `minitprop=:iM`
 """
-function set_age_and_met!(p::AbstractSimulationParticleCollection; doage=true, domet=true, ptype=:stars, a_form_prop=:a_form, zsprop=:Zs, ageprop=:age, metprop=:met, minitprop=:iM)
+function set_age_and_met!(
+    p::AbstractSimulationParticleCollection;
+    doage=true,
+    domet=true,
+    ptype=:stars,
+    a_form_prop=:a_form,
+    zsprop=:Zs,
+    ageprop=:age,
+    metprop=:met,
+    minitprop=:iM,
+)
     snapshot = get_snapshot(p)
     c = cosmology(snapshot)
     z = redshift(snapshot)
