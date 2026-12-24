@@ -33,8 +33,8 @@ The functions work with the subhalos of a reader built on
 using DragonsUtils, GadgetReader
 
 sim = GadgetSimulation("path/to/simulation")
-subhalo = Subhalo(get_last_snapshot(sim), 0)
-halo = get_halo(subhalo)
+halo = Halo(get_last_snapshot(sim), 0)
+subhalo = get_main_subhalo(halo)
 rvir = read_prop(halo, :rvir)
 
 typeprops = [:stars => [:pos, :vel, :mass, :a_form, :iM, :Zs], :gas => [:pos, :vel, :mass]]
@@ -45,10 +45,17 @@ subhalo, params = prepare_subhalo!(subhalo, rvir)
 params.mstar  # stellar mass within 0.1rvir
 params.rhalf  # half-mass radius of these stars
 
+# shift all particles within the virial radius of the halo to the same center
+read_particles!(halo, typeprops, CosmoSphere(rvir); readall=true, shift_to_center=true)
+apply_prepare_params!(halo, params)
+
 set_age_and_met!(subhalo)
 subhalo.stars.age  # in Gyr
 subhalo.stars.met  # as mass fractions
 ```
+
+The offsets in `params` are relative to the center that the particles of the subhalo were read with, so
+`apply_prepare_params!` requires that the center of the halo is that of its main subhalo, as in the output of Subfind.
 
 ## Reference
 
