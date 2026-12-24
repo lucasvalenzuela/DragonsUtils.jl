@@ -4,11 +4,15 @@ using DocumenterInterLinks
 
 include("doctestsetup.jl")
 
-links = InterLinks("Julia" => "https://docs.julialang.org/en/v1/")
+links = InterLinks(
+    "Julia" => "https://docs.julialang.org/en/v1/",
+    "CosmoParticleUtils" => "https://lucasvalenzuela.github.io/CosmoParticleUtils.jl/stable/",
+)
 
 makedocs(;
     plugins=[links],
     modules=[DragonsUtils],
+    checkdocs=:public,
     authors="Lucas Valenzuela",
     sitename="DragonsUtils.jl",
     format=Documenter.HTML(;

@@ -2,49 +2,59 @@ module DragonsUtils
 
 using CosmoParticleUtils
 using CosmoParticles
-using CosmoParticles: AbstractParticles, AbstractParticleCollection
 using CosmoReaderBase
 using CosmoReaderBase: AbstractSimulationParticleCollection
-using Cosmology
-using CosmoSimsUtils
-using Unitful
+using InvertedIndices: Not
 
 export prepare_subhalo!, apply_prepare_params!, set_age_and_met!
 
 """
-    prepare_subhalo!(subhalo::Subhalo, rvir; rinit=4, rlimit=1) -> subhalo, params::NamedTuple
+    prepare_subhalo!(subhalo::Subhalo, rvir; kwargs...) -> subhalo, params
 
-Prepare the subhalo by shifting it to its center of mass and velocity.
+Shifts the particles of the subhalo to the center of mass and velocity of its stars.
 
-Returns the subhalo and the parameters as a tuple.
+The particles have to be read with `shift_to_center=true`, and the stars with their positions and masses. `rvir` is the
+virial radius of the halo; stars within `0.1rvir` count as the galaxy. The velocities are only shifted if the stars have
+them.
 
-# Example
-```julia
-subhalo::Subhalo
-halo = get_halo(subhalo)
-rvir = read_prop(halo, :rvir)
-typeprops = [:stars => [:id, :pos, :vel, :mass]] # minimal properties needed
-read_particles!(subhalo, typeprops, rvir; shift_to_center=true)
+Returns the subhalo and a `NamedTuple` `params` with the fields
+- `mstar`: stellar mass within `0.1rvir`
+- `rhalf`: half-mass radius of the stars within `0.1rvir`
+- `r0`: center of mass, by which the positions were shifted
+- `v0`: center of velocity, by which the velocities were shifted, or `nothing` without velocities
 
-subhalo, params = prepare_subhalo!(subhalo, rvir)
+[`apply_prepare_params!`](@ref) shifts other particles by the same offsets.
 
-params isa NamedTuple
-params.mstar # stellar mass
-params.rhalf # half-mass radius
-params.r0 # center of mass offset (i.e., the subhalo had to be shifted by -r0)
-params.v0 # center of velocity offset (i.e., the subhalo's velocity had to be shifted by -v0), or `nothing` if no velocities are available
+# Keyword arguments
+- `rinit=4`: radius of the starting sphere of
+  [`center_of_mass_iterative`](@extref CosmoParticleUtils.center_of_mass_iterative) in half-mass radii
+- `rlimit=1`: smallest radius of its spheres in half-mass radii
+- `rvel=1`: radius in half-mass radii within which the
+  [`center_of_velocity`](@extref CosmoParticleUtils.center_of_velocity) is determined
+- `posprop::Symbol=:pos`, `velprop::Symbol=:vel`, and `massprop::Symbol=:mass`: the properties with the positions,
+  velocities, and masses
 
-# shift the halo or other particles/particle collections by the same offsets
-apply_prepare_params!(halo, params)
+# Examples
+```jldoctest
+julia> subhalo = Subhalo(get_last_snapshot(sim), 1);
+
+julia> subhalo.stars = Particles(
+           :stars,
+           :pos => [1.0 3.0 2.0 2.0; 1.0 1.0 0.0 2.0; 0.0 0.0 0.0 0.0],
+           :mass => [1e9, 1e9, 1e9, 1e9],
+       );
+
+julia> subhalo, params = prepare_subhalo!(subhalo, 100.0);
+
+julia> params
+(mstar = 4.0e9, rhalf = 1.0, r0 = [2.0, 1.0, 0.0], v0 = nothing)
+
+julia> subhalo.stars.pos
+3×4 Matrix{Float64}:
+ -1.0  1.0   0.0  0.0
+  0.0  0.0  -1.0  1.0
+  0.0  0.0   0.0  0.0
 ```
-
-# Returned NamedTuple
-- `mstar`
-- `rhalf`
-- `r0`
-- `v0`
-
-See also [`apply_prepare_params!`](@ref).
 """
 function prepare_subhalo!(
     s::Subhalo,
@@ -60,7 +70,7 @@ function prepare_subhalo!(
     s, r0 = _shift!(s, r; rinit, rlimit, posprop, massprop)
     rhalf = half_mass_radius(s.stars; rmax=r, posprop, massprop)
     s, v0 = _shift_vel!(s, rvel * rhalf; posprop, velprop, massprop)
-    mstar = sumprop(filter(s.stars, CosmoSphere(r)), massprop)
+    mstar = sumprop(filter(s.stars, CosmoSphere(r), posprop), massprop)
     params = (; mstar, rhalf, r0, v0)
     return s, params
 end
@@ -74,30 +84,38 @@ end
 
 function _shift_vel!(s::Subhalo, rmax; posprop=:pos, velprop=:vel, massprop=:mass)
     haskey(s.stars, velprop) || return s, nothing
-    v0 = center_of_velocity(s.stars, rmax; posprop, velprop, massprop)
+    v0 = center_of_velocity(s.stars; rmax, posprop, velprop, massprop)
     translate!(s, -v0, velprop)
     return s, v0
 end
 
 """
-    apply_prepare_params!(p::Union{AbstractParticles,AbstractParticleCollection}, params; posprop=:pos, velprop=:vel)
+    apply_prepare_params!(p::AbstractParticles, params; posprop=:pos, velprop=:vel) -> p
+    apply_prepare_params!(pc::AbstractParticleCollection, params; posprop=:pos, velprop=:vel) -> pc
 
-Shift the particles `p` by the position and velocity offsets saved in the parameters.
+Shifts the particles by the position and velocity offsets `params.r0` and `params.v0` of [`prepare_subhalo!`](@ref),
+e.g., those of the halo of the subhalo or further particles of the subhalo.
 
-# Example
-```julia
-subhalo::Subhalo
-halo = get_halo(subhalo)
-rvir = read_prop(halo, :rvir)
-typeprops = [:stars => [:a_form, :zs, :iM]] # minimal properties needed
-read_particles!(subhalo, typeprops, rvir; shift_to_center=true)
+The particles have to be relative to the same center as those of the subhalo before it was prepared.
 
-subhalo, params = prepare_subhalo!(subhalo, rvir)
+# Examples
+```jldoctest
+julia> gas = Particles(:gas, :pos => [2.0 5.0; 1.0 1.0; 0.0 0.0], :vel => [10.0 20.0; 0.0 0.0; 0.0 0.0]);
 
-# shift the halo or other particles/particle collections by the same offsets
-apply_prepare_params!(halo, params)
+julia> apply_prepare_params!(gas, (; r0=[2.0, 1.0, 0.0], v0=[10.0, 0.0, 0.0]));
+
+julia> gas.pos
+3×2 Matrix{Float64}:
+ 0.0  3.0
+ 0.0  0.0
+ 0.0  0.0
+
+julia> gas.vel
+3×2 Matrix{Float64}:
+ 0.0  10.0
+ 0.0   0.0
+ 0.0   0.0
 ```
-See also [`prepare_subhalo!`](@ref).
 """
 function apply_prepare_params!(
     p::Union{AbstractParticles,AbstractParticleCollection},
@@ -110,60 +128,78 @@ function apply_prepare_params!(
     return p
 end
 
+# The metal mass fractions from the masses `zs` of the elements in the output of OpenGadget3, which do not include
+# hydrogen. `ignore` are the rows that are not metals: helium and the rows that are not elements.
+function _metallicity(zs::AbstractMatrix, mass_init::AbstractVector; ignore=[:He, :Ia, :II, :AB])
+    axes(zs, 2) == axes(mass_init, 1) || throw(
+        DimensionMismatch(
+            "zs and mass_init must have the same particles, got $(axes(zs, 2)) and $(axes(mass_init, 1))",
+        ),
+    )
+    metals = @view zs[Not(ignore), :]
+    return [sum(@view metals[:, i]) / mass_init[i] for i in axes(zs, 2)]
+end
+
 """
-    set_age_and_met!(pc::AbstractSimulationParticleCollection)
+    set_age_and_met!(pc::AbstractSimulationParticleCollection; kwargs...) -> pc
 
-Sets the ages and metallicities of the stellar particles contained in `pc` as needed from the outputs of OpenGadget.
+Adds the ages and metallicities of the stars to the particles, which are read from the output of OpenGadget3.
 
-The age is determined from the scale factor at which the stellar particles were formed.
-The metallicity (mass fraction of metals over total mass) is determined from the metallicity `Zs` property.
-
-# Example
-```julia
-halo::Halo
-rvir = read_prop(halo, :rvir)
-typeprops = [:stars => [:a_form, :Zs, :iM]] # minimal properties needed
-read_particles!(halo, typeprops, rvir)
-
-set_age_and_met!(halo)
-
-subhalo.stars.age # in Gyr
-subhalo.stars.met # as mass fractions
-```
+The ages are those of [`add_stellar_ages!`](@extref CosmoParticleUtils.add_stellar_ages!), in Gyr at the snapshot, and
+need the formation scale factors of the stars. The metallicities are mass fractions, and need the masses of the elements
+and the initial masses of the stars. Particles without stars are left unchanged.
 
 # Keyword arguments
-- `doage=true`: whether to compute and set the ages
-- `domet=true`: whether to compute and set the metallicities
-- `ptype=:stars`
-- `a_form_prop=:a_form`
-- `zsprop=:Zs`
-- `ageprop=:age`
-- `metprop=:met`
-- `minitprop=:iM`
+- `doage=true`: whether to add the ages
+- `domet=true`: whether to add the metallicities
+- `future::Symbol=:negative`: how stars that form after the snapshot are treated; by default, their ages are negative
+  (see [`stellar_ages`](@extref CosmoParticleUtils.stellar_ages))
+- `ptype::Symbol=:stars`: the particle type of the stars
+- `aprop::Symbol=:a_form`: the property with the formation scale factors
+- `zsprop::Symbol=:Zs`: the property with the masses of the elements, a matrix with the names of the elements as row names
+- `minitprop::Symbol=:iM`: the property with the initial masses
+- `ageprop::Symbol=:age` and `metprop::Symbol=:met`: the properties that the ages and metallicities are stored as
+
+# Examples
+```jldoctest
+julia> halo = Halo(get_last_snapshot(sim), 1);
+
+julia> halo.stars = Particles(
+           :stars,
+           :a_form => [0.25, 0.5],
+           :iM => [1e6, 1e6],
+           :Zs => NamedRowArray([3e5 3e5; 1e4 2e4; 2e3 4e3], [:He, :O, :Fe]),
+       );
+
+julia> set_age_and_met!(halo);
+
+julia> halo.stars.met
+2-element Vector{Float64}:
+ 0.012
+ 0.024
+
+julia> halo.stars.age == stellar_ages([0.25, 0.5], get_last_snapshot(sim))
+true
+```
 """
 function set_age_and_met!(
-    p::AbstractSimulationParticleCollection;
+    pc::AbstractSimulationParticleCollection;
     doage=true,
     domet=true,
+    future::Symbol=:negative,
     ptype=:stars,
-    a_form_prop=:a_form,
+    aprop=:a_form,
     zsprop=:Zs,
     ageprop=:age,
     metprop=:met,
     minitprop=:iM,
 )
-    snapshot = get_snapshot(p)
-    c = cosmology(snapshot)
-    z = redshift(snapshot)
-    if doage
-        p[ptype][ageprop] = a2lookback(p[ptype][a_form_prop], c, z) # in Gyr
+    doage && add_stellar_ages!(pc; ptype, aprop, ageprop, future)
+    if domet && haskey(pc, ptype)
+        stars = pc[ptype]
+        stars[metprop] = _metallicity(stars[zsprop], stars[minitprop])
     end
-    if domet
-        p[ptype][metprop] = metallicity(p[ptype][zsprop], p[ptype][minitprop])
-    end
-
-    return p
+    return pc
 end
-
 
 end # module
