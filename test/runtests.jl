@@ -160,15 +160,7 @@ mock_stars(a_form; m=1) = Particles(
         # other names
         stars = mock_stars(a_form)
         halo.new = Particles(:new, :a => a_form, :m => stars.iM, :z => stars.Zs)
-        set_age_and_met!(
-            halo;
-            ptype=:new,
-            a_form_prop=:a,
-            minitprop=:m,
-            zsprop=:z,
-            ageprop=:t,
-            metprop=:fraction,
-        )
+        set_age_and_met!(halo; ptype=:new, aprop=:a, minitprop=:m, zsprop=:z, ageprop=:t, metprop=:fraction)
         @test halo.new.t == stellar_ages(a_form, snapshot)
         @test halo.new.fraction ≈ met
 

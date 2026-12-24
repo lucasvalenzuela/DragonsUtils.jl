@@ -155,7 +155,7 @@ and the initial masses of the stars. Particles without stars are left unchanged.
 - `future::Symbol=:negative`: how stars that form after the snapshot are treated; by default, their ages are negative
   (see [`stellar_ages`](@extref CosmoParticleUtils.stellar_ages))
 - `ptype::Symbol=:stars`: the particle type of the stars
-- `a_form_prop::Symbol=:a_form`: the property with the formation scale factors
+- `aprop::Symbol=:a_form`: the property with the formation scale factors
 - `zsprop::Symbol=:Zs`: the property with the masses of the elements, a matrix with the names of the elements as row names
 - `minitprop::Symbol=:iM`: the property with the initial masses
 - `ageprop::Symbol=:age` and `metprop::Symbol=:met`: the properties that the ages and metallicities are stored as
@@ -188,13 +188,13 @@ function set_age_and_met!(
     domet=true,
     future::Symbol=:negative,
     ptype=:stars,
-    a_form_prop=:a_form,
+    aprop=:a_form,
     zsprop=:Zs,
     ageprop=:age,
     metprop=:met,
     minitprop=:iM,
 )
-    doage && add_stellar_ages!(pc; ptype, aprop=a_form_prop, ageprop, future)
+    doage && add_stellar_ages!(pc; ptype, aprop, ageprop, future)
     if domet && haskey(pc, ptype)
         stars = pc[ptype]
         stars[metprop] = _metallicity(stars[zsprop], stars[minitprop])
